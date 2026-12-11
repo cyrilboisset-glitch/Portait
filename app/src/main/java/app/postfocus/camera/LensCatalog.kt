@@ -38,7 +38,7 @@ class LensCatalog(private val context: Context) {
         return LensSelector.select(candidates)
     }
 
-    /** Distance minimale de mise au point (dioptries) et modes AF disponibles de la caméra [cameraId]. */
+    /** Distance minimale de mise au point (dioptries) et modes AF disponibles de la caméra [cameraId] (logique ou physique). */
     fun focusInfo(cameraId: String): Pair<Float, List<Int>> {
         val manager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
         val c = runCatching { manager.getCameraCharacteristics(cameraId) }.getOrNull() ?: return 0f to emptyList()

@@ -81,7 +81,9 @@ class MacroViewModel(
             val usable = mutableListOf<MacroLens>()
             val rejected = mutableListOf<LensChoice>()
             for (lens in all) {
-                val (minD, modes) = lensCatalog.focusInfo(lens.cameraId)
+                // Un sous-objectif d'une caméra logique (ex. ultra grand-angle) se juge sur ses propres
+                // caractéristiques : la caméra logique peut annoncer une mise au point que ce sous-objectif n'a pas.
+                val (minD, modes) = lensCatalog.focusInfo(lens.physicalId ?: lens.cameraId)
                 // Mise au point manuelle possible = objectif à focale variable ET mode AF « désactivé » proposé.
                 if (minD > 0f && CaptureRequest.CONTROL_AF_MODE_OFF in modes) usable += MacroLens(lens, minD) else rejected += lens
             }

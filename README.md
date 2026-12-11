@@ -200,3 +200,14 @@ Préparer : sujet immobile très proche (pièce de monnaie, fleur, circuit impri
    avec le même nom. Vérifier que le `.dng` s'ouvre dans une visionneuse DNG (Lightroom, Snapseed…) et fait plusieurs Mo
    (un `.dng` de quelques centaines d'octets ou un fichier mal étiqueté signale une inversion RAW/JPEG : me le dire).
 4. La miniature et la profondeur se calculent sur le JPEG ; changer d'objectif repasse en JPEG si le nouvel objectif n'a pas de RAW.
+
+## Xiaomi 14T (2406APNFAG, Android 16) — ce que le diagnostic réel montre
+
+- Une seule caméra arrière visible : la **logique 0** (zoom ×0,6 à ×10) regroupant l'**ultra grand-angle** (physique 3, 15 mm éq.,
+  mise au point **fixe**) et le **principal** (physique 6, 23 mm éq., f/1,7, mise au point manuelle, **10 cm minimum**).
+  Le téléobjectif n'est pas exposé aux applications tierces : ×2 à ×10 est du zoom numérique de la caméra logique.
+- **Macro** : seul l'objectif principal est proposé (balayage de 10 cm à l'infini). On ne peut pas s'approcher à moins de 10 cm :
+  l'ultra grand-angle « macro » de Xiaomi n'a pas de mise au point réglable.
+- Les distances de mise au point sont « non étalonnées » : les valeurs en cm affichées sont approximatives ; la profondeur
+  calculée est correcte en relatif (ce dont l'éditeur a besoin).
+- RAW (DNG) est annoncé sur la caméra logique et les deux physiques.
