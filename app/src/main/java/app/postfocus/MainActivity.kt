@@ -19,6 +19,7 @@ import app.postfocus.ui.capture.CaptureScreen
 import app.postfocus.ui.diag.DiagnosticScreen
 import app.postfocus.ui.editor.EditorScreen
 import app.postfocus.ui.library.LibraryScreen
+import app.postfocus.ui.macro.MacroScreen
 import app.postfocus.ui.theme.PostFocusTheme
 
 class MainActivity : ComponentActivity() {
@@ -45,7 +46,11 @@ private fun PostFocusRoot() {
         Screen.Diagnostic -> DiagnosticScreen(onBack = { nav.pop() })
         Screen.Capture -> CaptureScreen(
             onBack = { nav.pop() },
-            onOpenMacro = { /* étape 5 */ },
+            onOpenMacro = { nav.push(Screen.Macro) },
+            onEdit = { nav.push(Screen.Editor(it.toString())) },
+        )
+        Screen.Macro -> MacroScreen(
+            onBack = { nav.pop() },
             onEdit = { nav.push(Screen.Editor(it.toString())) },
         )
         Screen.Library -> LibraryScreen(

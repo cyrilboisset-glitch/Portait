@@ -36,8 +36,14 @@ class ImageLoader(private val context: Context) {
      * Décode la photo avec un grand côté ≤ [maxSide] (ou, si [maxPixels] est donné, au plus ce nombre
      * de pixels). L'échantillonnage est identique sur les deux axes : il ne dépend donc pas de l'orientation.
      */
-    fun decode(uri: Uri, maxSide: Int = Int.MAX_VALUE, maxPixels: Long = Long.MAX_VALUE): Bitmap {
-        val source = ImageDecoder.createSource(context.contentResolver, uri)
+    fun decode(uri: Uri, maxSide: Int = Int.MAX_VALUE, maxPixels: Long = Long.MAX_VALUE): Bitmap =
+        decodeSource(ImageDecoder.createSource(context.contentResolver, uri), maxSide, maxPixels)
+
+    /** Idem pour un fichier local (images de la rafale macro dans le cache). */
+    fun decodeFile(file: java.io.File, maxSide: Int = Int.MAX_VALUE, maxPixels: Long = Long.MAX_VALUE): Bitmap =
+        decodeSource(ImageDecoder.createSource(file), maxSide, maxPixels)
+
+    private fun decodeSource(source: ImageDecoder.Source, maxSide: Int, maxPixels: Long): Bitmap {
         val bitmap = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
             var sample = 1

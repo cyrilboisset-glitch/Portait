@@ -9,7 +9,9 @@ import app.postfocus.data.ImageLoader
 import app.postfocus.depth.DepthEstimator
 import app.postfocus.depth.DepthRepository
 import app.postfocus.diag.CameraDiagnosticsRepository
+import app.postfocus.macro.MacroProcessor
 import app.postfocus.render.GlBlurRenderer
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -26,6 +28,10 @@ class AppContainer(private val context: Context) {
     /** Portée « application » : les calculs de profondeur survivent à la fermeture d'un écran. */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val depth = DepthRepository(depthStore, depthEstimator, images, photos, appScope)
+
+    /** Traitement des rafales macro (OpenCV) et dossier temporaire de leurs images (cache : purgé par le système). */
+    val macroProcessor = MacroProcessor(images)
+    val macroCacheDir = File(context.cacheDir, "macro")
 
     /** Un moteur de rendu GPU par écran (chaque instance a son propre contexte EGL). */
     fun newRenderer() = GlBlurRenderer(context)

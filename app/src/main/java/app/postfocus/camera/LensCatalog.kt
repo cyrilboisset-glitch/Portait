@@ -38,6 +38,14 @@ class LensCatalog(private val context: Context) {
         return LensSelector.select(candidates)
     }
 
+    /** Distance minimale de mise au point (dioptries) et modes AF disponibles de la caméra [cameraId]. */
+    fun focusInfo(cameraId: String): Pair<Float, List<Int>> {
+        val manager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+        val c = runCatching { manager.getCameraCharacteristics(cameraId) }.getOrNull() ?: return 0f to emptyList()
+        return (c.get(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE) ?: 0f) to
+            (c.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES)?.toList().orEmpty())
+    }
+
     private fun equivalentFocal(c: CameraCharacteristics): Float? {
         val focal = c.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)?.firstOrNull() ?: return null
         val sensor = c.get(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE) ?: return null

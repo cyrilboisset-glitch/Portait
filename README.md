@@ -4,7 +4,7 @@ Application Android native (Kotlin, Jetpack Compose, CameraX + Camera2 interop) 
 puis on choisit **après coup** le plan net et l'ouverture simulée (f/1,4 → f/16). Portrait, paysage, macro.
 Interface en français, 100 % hors ligne, **seule permission : CAMERA**. Cible : Xiaomi 14T, Android 16.
 
-> Le README est complété à chaque étape. État : étapes 1 (diagnostic), 2 (capture), 3 (profondeur) et 4 (éditeur de flou).
+> Le README est complété à chaque étape. État : étapes 1 (diagnostic), 2 (capture), 3 (profondeur), 4 (éditeur de flou) et 5 (mode macro).
 
 ## Modèle de profondeur (Depth Anything V2 Small)
 
@@ -66,6 +66,25 @@ du Kotlin pur testable sur n'importe quel PC :
 - `core/.../blur/DiskBlurReference.kt` est la **référence CPU** du shader (mêmes formules) : c'est elle qui est testée
   sur JVM. `tools/shader-check/test.js` (facultatif, nécessite Node + Playwright) vérifie le vrai shader dans WebGL2.
 
+## Mode macro (étape 5)
+
+- **Rafale** : mise au point manuelle via l'interop Camera2 (`CONTROL_AF_MODE_OFF` + `LENS_FOCUS_DISTANCE`, en dioptries,
+  de la distance minimale de l'objectif jusqu'à l'infini ; 8 à 30 images, plage réglable). Exposition et balance des blancs
+  sont verrouillées. Avant chaque image l'application attend, via les résultats d'aperçu (`LENS_STATE`,
+  `LENS_FOCUS_DISTANCE`), que l'objectif soit immobile à la bonne distance ; sinon elle se contente d'un délai fixe et le dit.
+- Seuls les objectifs qui exposent une vraie mise au point manuelle sont proposés ; sinon un message clair explique le repli
+  (photo normale + profondeur estimée par le modèle).
+- **Alignement** (le grossissement varie avec la mise au point) : OpenCV `findTransformECC` affine, en 2 niveaux de pyramide,
+  entre images voisines, chaînées vers l'image centrale. Une transformation implausible (échelle hors 0,9–1,12, décalage > 12 %)
+  est rejetée et remplacée par l'identité ; le nombre d'échecs est affiché.
+- **Netteté** : |Laplacien| lissé par image ; **profondeur réelle** = image de netteté maximale par pixel (interpolation
+  parabolique), pixels peu fiables remplis par filtre guidé pondéré, contours calés sur l'image.
+- **Deux sorties** : « Enregistrer l'empilement » (moyenne pondérée des images alignées, nette partout) et « Flou réglable »
+  (l'image empilée + sa vraie carte de profondeur ouvrent l'éditeur de l'étape 4).
+- Mémoire : standard ≈ 8 Mpx, « haute définition » ≈ 24 Mpx (plus lent, plus gourmand ; message clair en cas de manque de mémoire).
+- OpenCV Android (`org.opencv:opencv`, Maven Central) est la seule bibliothèque ajoutée pour cette étape.
+  Les images de la rafale sont temporaires (cache de l'appli) et supprimées après traitement.
+
 ## Architecture
 
 - `:core` — algorithmes purs, sans dépendance Android (testés sur JVM).
@@ -122,3 +141,26 @@ Avec le modèle placé dans `assets/models/` (voir ci-dessus) :
    Dans la galerie : un NOUVEAU fichier `PF_…_flou_f2-8.jpg` ; l'original est inchangé. Noter la durée.
 7. Quitter puis rouvrir la photo : le point net et l'ouverture sont retrouvés (réglages dans `files/depth/<nom>.json`).
 8. Sans modèle de profondeur : l'éditeur propose le repli « sol » (bas = proche) et l'indique clairement.
+
+## Vérifications manuelles — Étape 5 : mode macro
+
+Préparer : sujet immobile très proche (pièce de monnaie, fleur, circuit imprimé), téléphone sur un support si possible.
+
+1. Accueil → « Mode macro ». Les puces d'objectifs ne montrent que ceux dont la mise au point manuelle est possible, avec
+   leur distance minimale (« dès 10 cm »). Noter lesquels apparaissent (comparer au diagnostic de l'étape 1) ; si aucun :
+   le message d'indisponibilité doit s'afficher avec le bouton Retour.
+2. Par défaut l'objectif qui focalise le plus près est choisi (souvent l'ultra grand-angle). Régler 15 images, plage
+   par défaut, puis « Lancer la rafale macro ». Observer sur l'aperçu que la mise au point **balaie du proche vers le loin**
+   (flou/net qui se déplace). Noter la durée de la rafale.
+3. Le message final indique « N/N images avec mise au point confirmée » : si N est bien plus petit que le total, l'appareil
+   ne publie probablement pas `LENS_STATE`/`LENS_FOCUS_DISTANCE` comme prévu : me le signaler.
+4. Après le traitement (étapes « Alignement », « Cartes de netteté », « Empilement »), l'image empilée s'affiche : elle doit
+   être nette sur toute la profondeur du sujet. « Voir la profondeur » : blanc = proche, noir = loin ; le relief du sujet doit
+   y être lisible. Si c'est inversé ou très bruité, me le signaler avec la scène.
+5. Vérifier l'absence de doubles contours / franges sur les bords (défaut d'alignement) ; refaire avec un support si présent.
+   Le message indique le nombre d'alignements impossibles (idéalement 0).
+6. « Enregistrer l'empilement » : un nouveau `PF_…_macro.jpg` apparaît dans Pictures/PostFocus.
+7. « Flou réglable (éditeur) » : l'éditeur s'ouvre sur l'image empilée avec la **vraie** profondeur (pas d'estimation par le
+   modèle) : toucher le sujet, régler l'ouverture, exporter.
+8. Essayer 8 puis 30 images, une plage réduite, et « haute définition » : noter durées et éventuels messages de mémoire.
+9. Quitter l'écran pendant la rafale : l'autofocus doit revenir normalement dans l'appli Appareil photo Xiaomi.

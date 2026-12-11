@@ -43,6 +43,9 @@ fun HomeScreen(onOpen: (Screen) -> Unit) {
         Button(onClick = { onOpen(Screen.Library) }, modifier = Modifier.fillMaxWidth()) {
             Text("Retoucher le flou d'une photo")
         }
+        Button(onClick = { onOpen(Screen.Macro) }, modifier = Modifier.fillMaxWidth()) {
+            Text("Mode macro (rafale de mise au point)")
+        }
         OutlinedButton(onClick = { onOpen(Screen.Diagnostic) }, modifier = Modifier.fillMaxWidth()) {
             Text("Diagnostic caméra")
         }

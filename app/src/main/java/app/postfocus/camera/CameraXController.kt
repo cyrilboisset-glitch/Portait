@@ -4,7 +4,13 @@ import android.content.Context
 import android.util.Size
 import android.view.OrientationEventListener
 import android.view.Surface
+import android.hardware.camera2.CameraCaptureSession
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CaptureRequest
+import androidx.camera.camera2.interop.Camera2CameraControl
 import androidx.camera.camera2.interop.Camera2CameraInfo
+import androidx.camera.camera2.interop.Camera2Interop
+import androidx.camera.camera2.interop.CaptureRequestOptions
 import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
@@ -20,6 +26,7 @@ import androidx.camera.view.PreviewView
 import androidx.lifecycle.LifecycleOwner
 import app.postfocus.core.camera.LensChoice
 import com.google.common.util.concurrent.ListenableFuture
+import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -65,18 +72,29 @@ class CameraXController(private val context: Context) {
      * (Re)lie l'aperçu et la capture à l'objectif [lens] (ou à la caméra arrière par défaut si null).
      * @return un message d'avertissement non bloquant (ex. zoom limité), ou null
      */
-    suspend fun bind(owner: LifecycleOwner, previewView: PreviewView, lens: LensChoice?): String? {
+    suspend fun bind(
+        owner: LifecycleOwner,
+        previewView: PreviewView,
+        lens: LensChoice?,
+        /** Reçoit le résultat de chaque image d'aperçu (état de l'objectif, distance de mise au point…). */
+        previewCallback: CameraCaptureSession.CaptureCallback? = null,
+        /** Capture rapide sans cycle 3A (nécessaire en macro : la mise au point est pilotée à la main). */
+        minimizeLatency: Boolean = false,
+    ): String? {
         val p = provider ?: ProcessCameraProvider.getInstance(context).awaitResult(context).also { provider = it }
         p.unbindAll()
 
-        val preview = Preview.Builder()
+        val previewBuilder = Preview.Builder()
             .setResolutionSelector(
                 ResolutionSelector.Builder().setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY).build(),
             )
-            .build()
-            .also { it.setSurfaceProvider(previewView.surfaceProvider) }
+        // Interop Camera2 : on branche un « CaptureCallback » sur la session pour lire les résultats d'image.
+        if (previewCallback != null) Camera2Interop.Extender(previewBuilder).setSessionCaptureCallback(previewCallback)
+        val preview = previewBuilder.build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
         val capture = ImageCapture.Builder()
-            .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
+            .setCaptureMode(
+                if (minimizeLatency) ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY else ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY,
+            )
             .setResolutionSelector(photoResolution())
             .build()
 
@@ -95,6 +113,60 @@ class CameraXController(private val context: Context) {
             runCatching { cam.cameraControl.setZoomRatio(target).awaitResult(context) }
         }
         return warning
+    }
+
+    /** Lit une caractéristique Camera2 de la caméra actuellement liée (null si inconnue). */
+    fun <T> characteristic(key: CameraCharacteristics.Key<T>): T? {
+        val cam = camera ?: return null
+        return try {
+            Camera2CameraInfo.from(cam.cameraInfo).getCameraCharacteristic(key)
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /**
+     * Passe en mise au point manuelle à [diopters] (0 = infini). Si [lockExposure], fige aussi
+     * l'exposition et la balance des blancs pour que toutes les images de la rafale soient comparables.
+     */
+    suspend fun setManualFocus(diopters: Float, lockExposure: Boolean) {
+        val cam = camera ?: error("Caméra non liée.")
+        val builder = CaptureRequestOptions.Builder()
+            .setCaptureRequestOption(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_OFF)
+            .setCaptureRequestOption(CaptureRequest.LENS_FOCUS_DISTANCE, diopters)
+        if (lockExposure) {
+            builder.setCaptureRequestOption(CaptureRequest.CONTROL_AE_LOCK, true)
+            builder.setCaptureRequestOption(CaptureRequest.CONTROL_AWB_LOCK, true)
+        }
+        Camera2CameraControl.from(cam.cameraControl).setCaptureRequestOptions(builder.build()).awaitResult(context)
+    }
+
+    /** Annule les réglages Camera2 manuels : retour à l'autofocus et à l'exposition automatique de CameraX. */
+    suspend fun clearManualOptions() {
+        val cam = camera ?: return
+        runCatching { Camera2CameraControl.from(cam.cameraControl).clearCaptureRequestOptions().awaitResult(context) }
+    }
+
+    /** Capture vers un fichier (cache) et attend la fin de l'écriture. */
+    suspend fun takePhotoToFile(file: File) = suspendCancellableCoroutine<Unit> { cont ->
+        val capture = imageCapture
+        if (capture == null) {
+            cont.resumeWithException(IllegalStateException("La caméra n'est pas prête."))
+            return@suspendCancellableCoroutine
+        }
+        capture.takePicture(
+            ImageCapture.OutputFileOptions.Builder(file).build(),
+            context.mainExecutor,
+            object : ImageCapture.OnImageSavedCallback {
+                override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
+                    cont.resume(Unit)
+                }
+
+                override fun onError(exception: ImageCaptureException) {
+                    cont.resumeWithException(exception)
+                }
+            },
+        )
     }
 
     private fun selectorFor(cameraId: String): CameraSelector = CameraSelector.Builder()

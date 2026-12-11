@@ -9,6 +9,7 @@ sealed interface Screen {
     data object Diagnostic : Screen
     data object Capture : Screen
     data object Library : Screen
+    data object Macro : Screen
     data class Editor(val uri: String) : Screen
 
     fun route(): String = when (this) {
@@ -16,6 +17,7 @@ sealed interface Screen {
         Diagnostic -> "diag"
         Capture -> "capture"
         Library -> "library"
+        Macro -> "macro"
         is Editor -> "editor|$uri"
     }
 
@@ -24,6 +26,7 @@ sealed interface Screen {
             route == "diag" -> Diagnostic
             route == "capture" -> Capture
             route == "library" -> Library
+            route == "macro" -> Macro
             route.startsWith("editor|") -> Editor(route.removePrefix("editor|"))
             else -> Home
         }
