@@ -4,7 +4,23 @@ Application Android native (Kotlin, Jetpack Compose, CameraX + Camera2 interop) 
 puis on choisit **après coup** le plan net et l'ouverture simulée (f/1,4 → f/16). Portrait, paysage, macro.
 Interface en français, 100 % hors ligne, **seule permission : CAMERA**. Cible : Xiaomi 14T, Android 16.
 
-> Le README est complété à chaque étape. État : étapes 1 (diagnostic) et 2 (capture).
+> Le README est complété à chaque étape. État : étapes 1 (diagnostic), 2 (capture) et 3 (profondeur).
+
+## Modèle de profondeur (Depth Anything V2 Small)
+
+Le modèle n'est **pas** dans le dépôt (≈ 99 Mo) ; sans lui l'application fonctionne mais ne peut pas estimer la
+profondeur (le message « Modèle de profondeur absent » s'affiche et l'éditeur propose un repli très simple).
+
+- **Modèle** : Depth Anything V2 *Small*, licence **Apache-2.0** (les versions Base/Large/Giant sont CC-BY-NC : à éviter).
+- **Où le récupérer** : Hugging Face, dépôt `onnx-community/depth-anything-v2-small`, fichier `onnx/model.onnx` (float32).
+  Alternative : `onnx/model_quantized.onnx` (plus léger, qualité à vérifier).
+- **Où le placer** : `app/src/main/assets/models/depth_anything_v2_small.onnx` (nom exact), **avant** de compiler.
+- **Script** : `./scripts/fetch_model.sh` (ou `./scripts/fetch_model.sh quantized`) télécharge et place le fichier.
+  Sans le script : télécharger le fichier à la main depuis la page du dépôt, le renommer, le déposer dans `assets/models/`.
+- Variante « je fabrique moi-même l'ONNX » : `pip install optimum[exporters]` puis
+  `optimum-cli export onnx --model depth-anything/Depth-Anything-V2-Small-hf --task depth-estimation modele/`
+  (entrée float32 `pixel_values`, sortie `predicted_depth` ; garder des entrées/sorties float32).
+- Le fichier est ignoré par git (`.gitignore`). Au premier calcul, l'application le copie dans son stockage interne.
 
 ## Compilation
 
@@ -61,3 +77,15 @@ du Kotlin pur testable sur n'importe quel PC :
 5. Déclencheur : message « Photo enregistrée dans Pictures/PostFocus ». Ouvrir la Galerie / Google Photos :
    album **PostFocus**, photo dans le bon sens, en portrait **et** en tenant le téléphone en paysage.
 6. La miniature en bas à gauche apparaît après la capture (elle ouvrira l'éditeur à l'étape 4).
+
+## Vérifications manuelles — Étape 3 : carte de profondeur
+
+Avec le modèle placé dans `assets/models/` (voir ci-dessus) :
+
+1. Prendre une photo : sous l'aperçu, le texte passe par « Profondeur : Lecture… / Estimation… / Affinage… » puis
+   « Profondeur prête ✓ ». Le calcul ne bloque pas la prise de vue suivante (ordre de grandeur : 1 à 5 s).
+2. Vérifier les fichiers (APK de débogage) :
+   `adb shell run-as app.postfocus ls -l files/depth` → pour chaque photo, `PF_….depth` (≈ 3,5 Mo) et `PF_….json`.
+   `adb shell run-as app.postfocus cat files/depth/PF_….json` doit montrer `depthSource: "depth-anything-v2-small"`.
+3. Sans le modèle : la photo est quand même enregistrée, et le message « Modèle de profondeur absent… » s'affiche.
+4. Si le modèle est présent mais que le calcul échoue, le message d'erreur est affiché (le copier pour le rapporter).

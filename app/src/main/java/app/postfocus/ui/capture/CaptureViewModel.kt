@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import app.postfocus.camera.LensCatalog
 import app.postfocus.core.camera.LensChoice
 import app.postfocus.data.PhotoRepository
+import app.postfocus.depth.DepthRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,7 +18,12 @@ import kotlinx.coroutines.withContext
 class CaptureViewModel(
     private val photos: PhotoRepository,
     private val lensCatalog: LensCatalog,
+    private val depth: DepthRepository,
 ) : ViewModel() {
+
+    /** État du calcul de profondeur (affiché sous l'aperçu). */
+    val depthStatus: StateFlow<DepthRepository.Status> = depth.status
+
 
     data class UiState(
         val lensesLoaded: Boolean = false,
@@ -48,6 +54,8 @@ class CaptureViewModel(
     fun onCaptureStarted() = _state.update { it.copy(capturing = true, message = null) }
 
     fun onSaved(uri: Uri) {
+        // La carte de profondeur est calculée en arrière-plan : la prise de vue suivante n'attend pas.
+        depth.enqueue(uri)
         _state.update { it.copy(capturing = false, lastUri = uri, message = "Photo enregistrée dans Pictures/${PhotoRepository.ALBUM}") }
         viewModelScope.launch {
             val thumb = withContext(Dispatchers.IO) { photos.loadThumbnail(uri, 256) }

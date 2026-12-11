@@ -4,13 +4,27 @@ import android.app.Application
 import android.content.Context
 import app.postfocus.camera.LensCatalog
 import app.postfocus.data.PhotoRepository
+import app.postfocus.data.DepthStore
+import app.postfocus.data.ImageLoader
+import app.postfocus.depth.DepthEstimator
+import app.postfocus.depth.DepthRepository
 import app.postfocus.diag.CameraDiagnosticsRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
 /** Conteneur d'objets partagés (repositories) : une « injection de dépendances » volontairement simple. */
 class AppContainer(context: Context) {
     val diagnostics = CameraDiagnosticsRepository(context)
     val photos = PhotoRepository(context)
     val lensCatalog = LensCatalog(context)
+    val images = ImageLoader(context)
+    val depthStore = DepthStore(context)
+    val depthEstimator = DepthEstimator(context)
+
+    /** Portée « application » : les calculs de profondeur survivent à la fermeture d'un écran. */
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val depth = DepthRepository(depthStore, depthEstimator, images, photos, appScope)
 }
 
 class PostFocusApp : Application() {

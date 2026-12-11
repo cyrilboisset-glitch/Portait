@@ -46,6 +46,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.postfocus.camera.CameraXController
+import app.postfocus.depth.DepthRepository
 import app.postfocus.ui.CameraPermissionGate
 import app.postfocus.ui.appViewModel
 import kotlinx.coroutines.delay
@@ -72,8 +73,9 @@ private fun CaptureContent(
 ) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
-    val vm = appViewModel { CaptureViewModel(it.photos, it.lensCatalog) }
+    val vm = appViewModel { CaptureViewModel(it.photos, it.lensCatalog, it.depth) }
     val ui by vm.state.collectAsStateWithLifecycle()
+    val depthStatus by vm.depthStatus.collectAsStateWithLifecycle()
 
     val controller = remember { CameraXController(context) }
     val previewView = remember {
@@ -161,6 +163,14 @@ private fun CaptureContent(
                     modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xAA000000)).padding(horizontal = 14.dp, vertical = 8.dp),
                 )
             }
+            depthStatusText(depthStatus)?.let {
+                Text(
+                    it,
+                    color = Color(0xFFD7E3FF),
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Color(0x88000000)).padding(horizontal = 12.dp, vertical = 5.dp),
+                )
+            }
             if (ui.lensesLoaded && ui.lenses.isEmpty()) {
                 Text(
                     "Aucun objectif arrière détecté : caméra par défaut utilisée.",
@@ -214,4 +224,13 @@ private fun CaptureContent(
             }
         }
     }
+}
+
+/** Texte d'état du calcul de profondeur (null = rien à afficher). */
+private fun depthStatusText(s: DepthRepository.Status): String? = when (s) {
+    DepthRepository.Status.Idle -> null
+    is DepthRepository.Status.Working -> "Profondeur : ${s.stage}"
+    is DepthRepository.Status.Done -> "Profondeur prête ✓ (${s.photoName})"
+    DepthRepository.Status.ModelMissing -> "Modèle de profondeur absent : photo enregistrée, voir le README (scripts/fetch_model.sh)"
+    is DepthRepository.Status.Failed -> "Profondeur indisponible : ${s.message}"
 }
