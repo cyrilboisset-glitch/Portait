@@ -92,10 +92,15 @@ private fun CaptureContent(
     }
 
     // (Re)liaison de la caméra à chaque changement d'objectif.
-    LaunchedEffect(ui.lensesLoaded, ui.selected) {
+    LaunchedEffect(ui.lensesLoaded, ui.selected, ui.rawEnabled) {
         if (!ui.lensesLoaded) return@LaunchedEffect
         try {
-            controller.bind(owner, previewView, ui.selected)?.let { vm.onError(it) }
+            controller.bind(owner, previewView, ui.selected, rawJpeg = ui.rawEnabled)?.let { vm.onError(it) }
+            vm.onRawSupport(controller.rawSupported)
+            if (ui.rawEnabled && !controller.rawActive) {
+                vm.setRawEnabled(false)
+                vm.onError("DNG indisponible avec cette version de CameraX : JPEG seul.")
+            }
         } catch (e: Exception) {
             vm.onError("Impossible d'ouvrir cet objectif : ${e.message ?: e.javaClass.simpleName}")
         }
@@ -146,6 +151,13 @@ private fun CaptureContent(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TextButton(onClick = onBack) { Text("‹ Retour", color = Color.White) }
+            if (ui.rawSupported) {
+                FilterChip(
+                    selected = ui.rawEnabled,
+                    onClick = { vm.setRawEnabled(!ui.rawEnabled) },
+                    label = { Text(if (ui.rawEnabled) "DNG + JPEG" else "JPEG") },
+                )
+            }
             TextButton(onClick = onOpenMacro) { Text("Macro ›", color = Color.White) }
         }
 
@@ -213,11 +225,21 @@ private fun CaptureContent(
                         .clip(CircleShape).background(if (ui.capturing) Color.Gray else Color.White)
                         .clickable(enabled = !ui.capturing) {
                             vm.onCaptureStarted()
-                            controller.takePhoto(
-                                vm.jpegOptions(vm.newPhotoName()),
-                                onSaved = { uri -> vm.onSaved(uri) },
-                                onError = { msg -> vm.onError(msg) },
-                            )
+                            val name = vm.newPhotoName()
+                            if (ui.rawEnabled && controller.rawActive) {
+                                controller.takeRawJpeg(
+                                    dng = vm.dngOptions(name),
+                                    jpeg = vm.jpegOptions(name),
+                                    onSaved = { vm.onRawSaved(name) },
+                                    onError = { msg -> vm.onError(msg) },
+                                )
+                            } else {
+                                controller.takePhoto(
+                                    vm.jpegOptions(name),
+                                    onSaved = { uri -> vm.onSaved(uri) },
+                                    onError = { msg -> vm.onError(msg) },
+                                )
+                            }
                         },
                 )
                 Box(Modifier.size(56.dp)) // équilibre visuel

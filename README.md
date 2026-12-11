@@ -4,7 +4,7 @@ Application Android native (Kotlin, Jetpack Compose, CameraX + Camera2 interop) 
 puis on choisit **après coup** le plan net et l'ouverture simulée (f/1,4 → f/16). Portrait, paysage, macro.
 Interface en français, 100 % hors ligne, **seule permission : CAMERA**. Cible : Xiaomi 14T, Android 16.
 
-> Le README est complété à chaque étape. État : étapes 1 (diagnostic), 2 (capture), 3 (profondeur), 4 (éditeur de flou) et 5 (mode macro).
+> Le README est complété à chaque étape. État : étapes 1 (diagnostic), 2 (capture), 3 (profondeur), 4 (éditeur de flou) 5 (mode macro) et 6 (DNG optionnel).
 
 ## Modèle de profondeur (Depth Anything V2 Small)
 
@@ -85,6 +85,24 @@ du Kotlin pur testable sur n'importe quel PC :
 - OpenCV Android (`org.opencv:opencv`, Maven Central) est la seule bibliothèque ajoutée pour cette étape.
   Les images de la rafale sont temporaires (cache de l'appli) et supprimées après traitement.
 
+## DNG + JPEG (étape 6, optionnel)
+
+- Un bouton « JPEG / DNG + JPEG » apparaît dans l'écran de capture **uniquement** si CameraX annonce que l'objectif courant sait
+  enregistrer RAW + JPEG (`ImageCapture.getImageCaptureCapabilities(...)` de CameraX 1.5). Sinon : rien n'est affiché, JPEG seul.
+- Le `.dng` et le `.jpg` portent le même nom (`PF_…`) dans `Pictures/PostFocus`. La carte de profondeur est calculée sur le JPEG.
+- ⚠ Cette API n'a pas pu être compilée ni testée avant livraison : tout est dans `camera/RawCapture.kt`, appelé par **réflexion**.
+  Si un nom ou une signature diffère, la fonction se déclare indisponible et le reste de l'application n'est pas affecté.
+  Les appareils Xiaomi ne proposent souvent le RAW qu'à certaines caméras (voir le diagnostic de l'étape 1).
+
+## Limites connues
+
+- L'application n'a **jamais été compilée avec le SDK Android** par son auteur (SDK inaccessible depuis l'environnement de
+  développement) : elle a été vérifiée avec un banc de compilation approchant (Android 16, ONNX Runtime et OpenCV réels,
+  CameraX / AndroidX simulés d'après leur API) et 63 tests JVM sur `:core`. Une erreur de compilation ou d'exécution sur le
+  téléphone est possible : copier le message, il sera corrigé.
+- Le modèle de profondeur n'est pas dans le dépôt (téléchargement : `scripts/fetch_model.sh`, voir plus haut).
+- Rendu GPU vérifié dans WebGL2 (même shader), pas sur un GPU Adreno ; ONNX Runtime et OpenCV non exécutés sur appareil.
+
 ## Architecture
 
 - `:core` — algorithmes purs, sans dépendance Android (testés sur JVM).
@@ -164,3 +182,14 @@ Préparer : sujet immobile très proche (pièce de monnaie, fleur, circuit impri
    modèle) : toucher le sujet, régler l'ouverture, exporter.
 8. Essayer 8 puis 30 images, une plage réduite, et « haute définition » : noter durées et éventuels messages de mémoire.
 9. Quitter l'écran pendant la rafale : l'autofocus doit revenir normalement dans l'appli Appareil photo Xiaomi.
+
+## Vérifications manuelles — Étape 6 : DNG optionnel
+
+1. Écran de capture : la pastille « JPEG » (en haut) est-elle visible ? Si **non** pour tous les objectifs : l'appareil / CameraX
+   n'annonce pas RAW + JPEG ; c'est normal (comparer avec « RAW » dans le diagnostic). Le reste doit fonctionner comme avant.
+2. Si elle est visible : la toucher → « DNG + JPEG » ; l'aperçu se relie brièvement. Si le message « DNG indisponible avec cette
+   version de CameraX » apparaît, l'API par réflexion ne correspond pas : me le signaler (JPEG seul reste utilisable).
+3. Prendre une photo : dans la galerie / gestionnaire de fichiers, `Pictures/PostFocus/PF_….dng` **et** `PF_….jpg` doivent exister
+   avec le même nom. Vérifier que le `.dng` s'ouvre dans une visionneuse DNG (Lightroom, Snapseed…) et fait plusieurs Mo
+   (un `.dng` de quelques centaines d'octets ou un fichier mal étiqueté signale une inversion RAW/JPEG : me le dire).
+4. La miniature et la profondeur se calculent sur le JPEG ; changer d'objectif repasse en JPEG si le nouvel objectif n'a pas de RAW.

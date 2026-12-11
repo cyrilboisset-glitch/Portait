@@ -58,6 +58,13 @@ class CameraXController(private val context: Context) {
         private set
     var imageCapture: ImageCapture? = null
         private set
+    /** La caméra liée sait enregistrer DNG + JPEG (mis à jour à chaque liaison). */
+    var rawSupported: Boolean = false
+        private set
+
+    /** Le mode DNG + JPEG est réellement actif sur la liaison courante. */
+    var rawActive: Boolean = false
+        private set
     private var orientationListener: OrientationEventListener? = null
 
     /** Résolution visée pour la photo : ~12 Mpx (4000×3000), un bon compromis netteté / poids / vitesse. */
@@ -80,6 +87,8 @@ class CameraXController(private val context: Context) {
         previewCallback: CameraCaptureSession.CaptureCallback? = null,
         /** Capture rapide sans cycle 3A (nécessaire en macro : la mise au point est pilotée à la main). */
         minimizeLatency: Boolean = false,
+        /** Demande l'enregistrement DNG + JPEG (si l'appareil le permet, voir [rawSupported]). */
+        rawJpeg: Boolean = false,
     ): String? {
         val p = provider ?: ProcessCameraProvider.getInstance(context).awaitResult(context).also { provider = it }
         p.unbindAll()
@@ -96,12 +105,14 @@ class CameraXController(private val context: Context) {
                 if (minimizeLatency) ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY else ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY,
             )
             .setResolutionSelector(photoResolution())
+            .also { if (rawJpeg) rawActive = RawCapture.configure(it) else rawActive = false }
             .build()
 
         val selector = if (lens == null) CameraSelector.DEFAULT_BACK_CAMERA else selectorFor(lens.cameraId)
         val cam = p.bindToLifecycle(owner, selector, preview, capture)
         camera = cam
         imageCapture = capture
+        rawSupported = RawCapture.isSupported(cam.cameraInfo)
 
         var warning: String? = null
         if (lens != null && lens.zoomRatio != 1f) {
@@ -218,6 +229,19 @@ class CameraXController(private val context: Context) {
                 }
             },
         )
+    }
+
+    /** Capture DNG + JPEG : [dng] et [jpeg] sont les deux destinations MediaStore. */
+    fun takeRawJpeg(
+        dng: ImageCapture.OutputFileOptions,
+        jpeg: ImageCapture.OutputFileOptions,
+        onSaved: () -> Unit,
+        onError: (String) -> Unit,
+    ) {
+        val capture = imageCapture ?: return onError("La caméra n'est pas prête.")
+        if (!rawActive || !RawCapture.take(capture, dng, jpeg, context.mainExecutor, onSaved, onError)) {
+            onError("Capture DNG indisponible avec cette version de CameraX : désactivez l'option DNG.")
+        }
     }
 
     /**

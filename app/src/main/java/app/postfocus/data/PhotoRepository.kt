@@ -44,6 +44,30 @@ class PhotoRepository(private val context: Context) {
             imageValues("$baseName.jpg", "image/jpeg"),
         ).build()
 
+    /** Destination du fichier DNG (capture RAW + JPEG). */
+    fun dngCaptureOptions(baseName: String): ImageCapture.OutputFileOptions =
+        ImageCapture.OutputFileOptions.Builder(
+            resolver,
+            MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+            imageValues("$baseName.dng", "image/x-adobe-dng"),
+        ).build()
+
+    /** Retrouve dans la galerie le JPEG « <baseName>.jpg » de notre dossier (null s'il n'y est pas). */
+    fun findJpeg(baseName: String): Uri? =
+        try {
+            resolver.query(
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                arrayOf(MediaStore.MediaColumns._ID),
+                "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND ${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?",
+                arrayOf("$baseName.jpg", "$RELATIVE_PATH%"),
+                null,
+            )?.use { c ->
+                if (c.moveToFirst()) android.content.ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, c.getLong(0)) else null
+            }
+        } catch (e: Exception) {
+            null
+        }
+
     /** Enregistre un bitmap en JPEG comme NOUVEAU fichier de la galerie (l'original n'est jamais modifié). */
     fun saveJpeg(bitmap: Bitmap, baseName: String, quality: Int = 95): Uri {
         val values = imageValues("$baseName.jpg", "image/jpeg").apply { put(MediaStore.MediaColumns.IS_PENDING, 1) }
