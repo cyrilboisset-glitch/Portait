@@ -1,0 +1,13 @@
+# Gradle / Android
+.gradle/
+build/
+local.properties
+*.iml
+.idea/
+.DS_Store
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Modèle ONNX volumineux : à télécharger avec scripts/fetch_model.sh (voir README)
+app/src/main/assets/models/*.onnx

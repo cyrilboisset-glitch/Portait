@@ -1,0 +1,23 @@
+package app.postfocus
+
+import android.app.Application
+import android.content.Context
+import app.postfocus.diag.CameraDiagnosticsRepository
+
+/** Conteneur d'objets partagés (repositories) : une « injection de dépendances » volontairement simple. */
+class AppContainer(context: Context) {
+    val diagnostics = CameraDiagnosticsRepository(context)
+}
+
+class PostFocusApp : Application() {
+    lateinit var container: AppContainer
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        container = AppContainer(this)
+    }
+}
+
+val Context.appContainer: AppContainer
+    get() = (applicationContext as PostFocusApp).container

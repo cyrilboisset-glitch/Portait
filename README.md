@@ -1,0 +1,50 @@
+# PostFocus
+
+Application Android native (Kotlin, Jetpack Compose, CameraX + Camera2 interop) : on photographie net,
+puis on choisit **après coup** le plan net et l'ouverture simulée (f/1,4 → f/16). Portrait, paysage, macro.
+Interface en français, 100 % hors ligne, **seule permission : CAMERA**. Cible : Xiaomi 14T, Android 16.
+
+> Le README est complété à chaque étape. État : étape 1 (diagnostic caméra).
+
+## Compilation
+
+Prérequis : JDK 17 ou plus, SDK Android (plateforme 36 + build-tools) et `ANDROID_HOME` défini
+(ou un fichier `local.properties` contenant `sdk.dir=/chemin/vers/Android/Sdk`).
+
+```bash
+./gradlew assembleDebug
+# APK : app/build/outputs/apk/debug/app-debug.apk
+```
+
+## Installation sur le téléphone
+
+1. Sur le Xiaomi 14T : Paramètres → À propos du téléphone → toucher 7 fois « Version de MIUI/HyperOS »,
+   puis Paramètres supplémentaires → Options pour les développeurs → activer « Débogage USB »
+   (et « Installer via USB » si proposé).
+2. Brancher le téléphone, accepter l'empreinte RSA, puis : `adb install -r app/build/outputs/apk/debug/app-debug.apk`
+   (ou `./gradlew installDebug`). Sans `adb` : copier l'APK sur le téléphone et l'ouvrir
+   (autoriser l'installation depuis le gestionnaire de fichiers utilisé).
+
+## Tests unitaires JVM (sans SDK Android)
+
+Tous les calculs (flou, profondeur, guidage, macro, sélection d'objectifs…) vivent dans le module `:core`,
+du Kotlin pur testable sur n'importe quel PC :
+
+```bash
+./gradlew -PcoreOnly :core:test     # sans SDK Android
+./gradlew :core:test                # avec le SDK, même résultat
+```
+
+## Architecture
+
+- `:core` — algorithmes purs, sans dépendance Android (testés sur JVM).
+- `:app` — interface Compose, ViewModel + repository, CameraX/Camera2, rendu OpenGL ES, ONNX Runtime, OpenCV.
+
+## Vérifications manuelles — Étape 1 : diagnostic caméra
+
+1. Accueil → « Diagnostic caméra » s'ouvre **sans** demander de permission.
+2. Une carte par caméra visible (au moins les caméras 0 et 1) ; la caméra arrière logique indique ses caméras physiques.
+3. Pour chaque caméra : focale, distance minimale de mise au point (en cm), « Mise au point manuelle », RAW, profondeur native.
+4. « Copier » met le texte dans le presse-papiers (le coller dans une note pour vérifier) ; « Partager » ouvre la feuille de partage.
+5. Garder ce texte : il dit ce que le téléphone permet réellement (notamment si les objectifs ultra grand-angle et
+   téléobjectif sont visibles comme caméras séparées ou seulement via le zoom de la caméra logique).
