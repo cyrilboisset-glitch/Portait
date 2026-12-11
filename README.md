@@ -32,6 +32,13 @@ Prérequis : JDK 17 ou plus, SDK Android (plateforme 36 + build-tools) et `ANDRO
 # APK : app/build/outputs/apk/debug/app-debug.apk
 ```
 
+## Compiler l'APK dans le cloud (GitHub Actions)
+
+Sans SDK Android sur votre PC : sur GitHub, onglet **Actions** → « Compiler l'APK » → **Run workflow** (ou simplement un push
+sur une branche `claude/…`). Le workflow lance les tests JVM, télécharge le modèle, compile et publie l'artefact
+**PostFocus-debug-apk** (zip contenant `app-debug.apk`, à décompresser puis installer). En cas d'échec, les journaux
+montrent l'erreur de compilation et l'artefact `rapports-echec` contient les rapports.
+
 ## Installation sur le téléphone
 
 1. Sur le Xiaomi 14T : Paramètres → À propos du téléphone → toucher 7 fois « Version de MIUI/HyperOS »,
