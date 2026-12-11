@@ -1,0 +1,60 @@
+package app.postfocus.ui.capture
+
+import android.graphics.Bitmap
+import android.net.Uri
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import app.postfocus.camera.LensCatalog
+import app.postfocus.core.camera.LensChoice
+import app.postfocus.data.PhotoRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+class CaptureViewModel(
+    private val photos: PhotoRepository,
+    private val lensCatalog: LensCatalog,
+) : ViewModel() {
+
+    data class UiState(
+        val lensesLoaded: Boolean = false,
+        val lenses: List<LensChoice> = emptyList(),
+        val selected: LensChoice? = null,
+        val capturing: Boolean = false,
+        val lastUri: Uri? = null,
+        val lastThumb: Bitmap? = null,
+        val message: String? = null,
+    )
+
+    private val _state = MutableStateFlow(UiState())
+    val state: StateFlow<UiState> = _state
+
+    init {
+        viewModelScope.launch {
+            val lenses = withContext(Dispatchers.Default) { runCatching { lensCatalog.load() }.getOrDefault(emptyList()) }
+            // Objectif par défaut : le principal s'il existe, sinon le premier de la liste.
+            val default = lenses.firstOrNull { it.role == app.postfocus.core.camera.LensRole.PRINCIPAL } ?: lenses.firstOrNull()
+            _state.update { it.copy(lensesLoaded = true, lenses = lenses, selected = default) }
+        }
+    }
+
+    fun selectLens(lens: LensChoice) = _state.update { it.copy(selected = lens) }
+    fun newPhotoName(): String = photos.timestampName()
+    fun jpegOptions(name: String) = photos.jpegCaptureOptions(name)
+
+    fun onCaptureStarted() = _state.update { it.copy(capturing = true, message = null) }
+
+    fun onSaved(uri: Uri) {
+        _state.update { it.copy(capturing = false, lastUri = uri, message = "Photo enregistrée dans Pictures/${PhotoRepository.ALBUM}") }
+        viewModelScope.launch {
+            val thumb = withContext(Dispatchers.IO) { photos.loadThumbnail(uri, 256) }
+            _state.update { if (it.lastUri == uri) it.copy(lastThumb = thumb) else it }
+        }
+    }
+
+    fun onError(message: String) = _state.update { it.copy(capturing = false, message = message) }
+    fun dismissMessage() = _state.update { it.copy(message = null) }
+}

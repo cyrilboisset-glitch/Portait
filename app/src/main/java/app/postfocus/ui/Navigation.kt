@@ -7,15 +7,18 @@ import androidx.compose.runtime.saveable.listSaver
 sealed interface Screen {
     data object Home : Screen
     data object Diagnostic : Screen
+    data object Capture : Screen
 
     fun route(): String = when (this) {
         Home -> "home"
         Diagnostic -> "diag"
+        Capture -> "capture"
     }
 
     companion object {
         fun parse(route: String): Screen = when (route) {
             "diag" -> Diagnostic
+            "capture" -> Capture
             else -> Home
         }
     }

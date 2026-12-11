@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import app.postfocus.ui.HomeScreen
 import app.postfocus.ui.NavState
 import app.postfocus.ui.Screen
+import app.postfocus.ui.capture.CaptureScreen
 import app.postfocus.ui.diag.DiagnosticScreen
 import app.postfocus.ui.theme.PostFocusTheme
 
@@ -39,5 +40,10 @@ private fun PostFocusRoot() {
     when (nav.current) {
         Screen.Home -> HomeScreen(onOpen = nav::push)
         Screen.Diagnostic -> DiagnosticScreen(onBack = { nav.pop() })
+        Screen.Capture -> CaptureScreen(
+            onBack = { nav.pop() },
+            onOpenMacro = { /* étape 5 */ },
+            onEdit = { /* étape 4 */ },
+        )
     }
 }

@@ -37,7 +37,9 @@ fun HomeScreen(onOpen: (Screen) -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(16.dp))
-        // Les entrées des étapes suivantes sont ajoutées ici au fur et à mesure.
+        Button(onClick = { onOpen(Screen.Capture) }, modifier = Modifier.fillMaxWidth()) {
+            Text("Prendre une photo")
+        }
         OutlinedButton(onClick = { onOpen(Screen.Diagnostic) }, modifier = Modifier.fillMaxWidth()) {
             Text("Diagnostic caméra")
         }

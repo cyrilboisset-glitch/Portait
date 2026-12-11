@@ -4,7 +4,7 @@ Application Android native (Kotlin, Jetpack Compose, CameraX + Camera2 interop) 
 puis on choisit **après coup** le plan net et l'ouverture simulée (f/1,4 → f/16). Portrait, paysage, macro.
 Interface en français, 100 % hors ligne, **seule permission : CAMERA**. Cible : Xiaomi 14T, Android 16.
 
-> Le README est complété à chaque étape. État : étape 1 (diagnostic caméra).
+> Le README est complété à chaque étape. État : étapes 1 (diagnostic) et 2 (capture).
 
 ## Compilation
 
@@ -48,3 +48,16 @@ du Kotlin pur testable sur n'importe quel PC :
 4. « Copier » met le texte dans le presse-papiers (le coller dans une note pour vérifier) ; « Partager » ouvre la feuille de partage.
 5. Garder ce texte : il dit ce que le téléphone permet réellement (notamment si les objectifs ultra grand-angle et
    téléobjectif sont visibles comme caméras séparées ou seulement via le zoom de la caméra logique).
+
+## Vérifications manuelles — Étape 2 : capture
+
+1. Accueil → « Prendre une photo » : Android demande la permission **Caméra** (la seule). Refuser une fois puis
+   « Autoriser la caméra » ; refuser définitivement doit proposer « Ouvrir les réglages ».
+2. L'aperçu s'affiche en 4:3 (bandes noires possibles : on voit tout le cadre, rien n'est rogné).
+3. Sous l'aperçu, des pastilles d'objectif (« Ultra grand-angle · 15 mm », « Principal · 24 mm »,
+   « Téléobjectif · 50 mm ») : comparer avec le diagnostic. Chaque pastille doit changer le cadrage ;
+   si un objectif ne s'ouvre pas, un message s'affiche et l'application ne plante pas.
+4. Toucher l'aperçu : anneau blanc, puis vert (mise au point réussie) ou rouge (échec).
+5. Déclencheur : message « Photo enregistrée dans Pictures/PostFocus ». Ouvrir la Galerie / Google Photos :
+   album **PostFocus**, photo dans le bon sens, en portrait **et** en tenant le téléphone en paysage.
+6. La miniature en bas à gauche apparaît après la capture (elle ouvrira l'éditeur à l'étape 4).
