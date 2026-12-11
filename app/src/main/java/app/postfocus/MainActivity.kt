@@ -1,5 +1,6 @@
 package app.postfocus
 
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -16,6 +17,8 @@ import app.postfocus.ui.NavState
 import app.postfocus.ui.Screen
 import app.postfocus.ui.capture.CaptureScreen
 import app.postfocus.ui.diag.DiagnosticScreen
+import app.postfocus.ui.editor.EditorScreen
+import app.postfocus.ui.library.LibraryScreen
 import app.postfocus.ui.theme.PostFocusTheme
 
 class MainActivity : ComponentActivity() {
@@ -37,13 +40,18 @@ private fun PostFocusRoot() {
     val nav = rememberSaveable(saver = NavState.Saver) { NavState(listOf(Screen.Home)) }
     BackHandler(enabled = nav.stack.size > 1) { nav.pop() }
 
-    when (nav.current) {
+    when (val screen = nav.current) {
         Screen.Home -> HomeScreen(onOpen = nav::push)
         Screen.Diagnostic -> DiagnosticScreen(onBack = { nav.pop() })
         Screen.Capture -> CaptureScreen(
             onBack = { nav.pop() },
             onOpenMacro = { /* étape 5 */ },
-            onEdit = { /* étape 4 */ },
+            onEdit = { nav.push(Screen.Editor(it.toString())) },
         )
+        Screen.Library -> LibraryScreen(
+            onBack = { nav.pop() },
+            onOpen = { nav.push(Screen.Editor(it.toString())) },
+        )
+        is Screen.Editor -> EditorScreen(uri = Uri.parse(screen.uri), onBack = { nav.pop() })
     }
 }

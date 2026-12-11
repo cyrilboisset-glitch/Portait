@@ -8,17 +8,23 @@ sealed interface Screen {
     data object Home : Screen
     data object Diagnostic : Screen
     data object Capture : Screen
+    data object Library : Screen
+    data class Editor(val uri: String) : Screen
 
     fun route(): String = when (this) {
         Home -> "home"
         Diagnostic -> "diag"
         Capture -> "capture"
+        Library -> "library"
+        is Editor -> "editor|$uri"
     }
 
     companion object {
-        fun parse(route: String): Screen = when (route) {
-            "diag" -> Diagnostic
-            "capture" -> Capture
+        fun parse(route: String): Screen = when {
+            route == "diag" -> Diagnostic
+            route == "capture" -> Capture
+            route == "library" -> Library
+            route.startsWith("editor|") -> Editor(route.removePrefix("editor|"))
             else -> Home
         }
     }

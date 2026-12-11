@@ -40,6 +40,9 @@ fun HomeScreen(onOpen: (Screen) -> Unit) {
         Button(onClick = { onOpen(Screen.Capture) }, modifier = Modifier.fillMaxWidth()) {
             Text("Prendre une photo")
         }
+        Button(onClick = { onOpen(Screen.Library) }, modifier = Modifier.fillMaxWidth()) {
+            Text("Retoucher le flou d'une photo")
+        }
         OutlinedButton(onClick = { onOpen(Screen.Diagnostic) }, modifier = Modifier.fillMaxWidth()) {
             Text("Diagnostic caméra")
         }

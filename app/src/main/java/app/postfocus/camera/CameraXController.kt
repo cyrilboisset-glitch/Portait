@@ -136,8 +136,8 @@ class CameraXController(private val context: Context) {
             options,
             context.mainExecutor,
             object : ImageCapture.OnImageSavedCallback {
-                override fun onImageSaved(output: ImageCapture.OutputFileResults) {
-                    val uri = output.savedUri
+                override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
+                    val uri = outputFileResults.savedUri
                     if (uri != null) onSaved(uri) else onError("Photo enregistrée, mais son emplacement est inconnu.")
                 }
 

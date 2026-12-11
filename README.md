@@ -4,7 +4,7 @@ Application Android native (Kotlin, Jetpack Compose, CameraX + Camera2 interop) 
 puis on choisit **après coup** le plan net et l'ouverture simulée (f/1,4 → f/16). Portrait, paysage, macro.
 Interface en français, 100 % hors ligne, **seule permission : CAMERA**. Cible : Xiaomi 14T, Android 16.
 
-> Le README est complété à chaque étape. État : étapes 1 (diagnostic), 2 (capture) et 3 (profondeur).
+> Le README est complété à chaque étape. État : étapes 1 (diagnostic), 2 (capture), 3 (profondeur) et 4 (éditeur de flou).
 
 ## Modèle de profondeur (Depth Anything V2 Small)
 
@@ -51,6 +51,21 @@ du Kotlin pur testable sur n'importe quel PC :
 ./gradlew :core:test                # avec le SDK, même résultat
 ```
 
+## Rendu du flou (étape 4)
+
+- **OpenGL ES 3.0 hors écran** (EGL + shader GLSL `app/src/main/assets/shaders/blur.frag`), pas RenderScript.
+  AGSL n'a pas été retenu car il exige Android 13 (API 33) alors que `minSdk` = 29 ; OpenGL ES fonctionne partout.
+- Modèle physique : le rayon du disque de flou est proportionnel à l'écart de *profondeur inverse* avec le plan net
+  et inversement proportionnel au nombre d'ouverture (f/1,4 = flou maximal, f/16 ≈ presque net).
+  Le rayon est une fraction du grand côté de l'image : l'aperçu (1280 px) et l'export donnent le même rendu.
+- **Anti-halo** : (1) la profondeur est affinée par un **filtre guidé** par la luminance de la photo (le contour du sujet
+  suit le vrai contour) ; (2) chaque échantillon du disque ne compte que s'il « couvre » le pixel (un sujet net ne
+  déborde jamais sur le fond flou) ; (3) lectures sans interpolation près des contours.
+- L'export est rendu **par bandes** (pas de blocage du GPU) en pleine résolution, jusqu'à 16 Mpx (un JPEG de 12 Mpx
+  passe intégralement) ; au-delà la taille est réduite et l'application l'indique.
+- `core/.../blur/DiskBlurReference.kt` est la **référence CPU** du shader (mêmes formules) : c'est elle qui est testée
+  sur JVM. `tools/shader-check/test.js` (facultatif, nécessite Node + Playwright) vérifie le vrai shader dans WebGL2.
+
 ## Architecture
 
 - `:core` — algorithmes purs, sans dépendance Android (testés sur JVM).
@@ -89,3 +104,21 @@ Avec le modèle placé dans `assets/models/` (voir ci-dessus) :
    `adb shell run-as app.postfocus cat files/depth/PF_….json` doit montrer `depthSource: "depth-anything-v2-small"`.
 3. Sans le modèle : la photo est quand même enregistrée, et le message « Modèle de profondeur absent… » s'affiche.
 4. Si le modèle est présent mais que le calcul échoue, le message d'erreur est affiché (le copier pour le rapporter).
+
+## Vérifications manuelles — Étape 4 : éditeur de flou
+
+1. Accueil → « Retoucher le flou d'une photo » → la liste affiche les photos déjà traitées ; ou toucher la miniature
+   dans l'écran de capture ; ou « Importer une photo de la galerie » (elle est **copiée** dans Pictures/PostFocus,
+   l'originale n'est pas touchée).
+2. L'éditeur affiche un aperçu ; **toucher le sujet** : il devient net (anneau blanc + point bleu) et le fond se floute.
+   Toucher le fond : c'est le sujet qui se floute. Toucher plusieurs endroits à différentes distances.
+3. Le curseur « Ouverture » (f/1,4 → f/16) suit le doigt de façon fluide (aperçu 1280 px). À f/16 presque tout est net.
+4. **Contours** : zoomer mentalement sur le bord du sujet (cheveux, épaules) : pas de liseré clair/sombre,
+   transition douce. Si un défaut apparaît, noter l'ouverture et décrire la scène.
+5. « Maintenir : original » affiche la photo non floutée tant qu'on appuie. Le commutateur « Profondeur » montre la carte
+   (blanc = proche, noir = loin, rouge = plan net) : le sujet doit être clair, le fond sombre.
+   **Si c'est l'inverse**, toucher « Inverser la profondeur » (le résultat est mémorisé) et me le signaler.
+6. « Enregistrer (pleine résolution) » : barre de progression puis « Enregistrée dans Pictures/PostFocus (4000×3000) ».
+   Dans la galerie : un NOUVEAU fichier `PF_…_flou_f2-8.jpg` ; l'original est inchangé. Noter la durée.
+7. Quitter puis rouvrir la photo : le point net et l'ouverture sont retrouvés (réglages dans `files/depth/<nom>.json`).
+8. Sans modèle de profondeur : l'éditeur propose le repli « sol » (bas = proche) et l'indique clairement.

@@ -61,6 +61,31 @@ class PhotoRepository(private val context: Context) {
         return uri
     }
 
+    /** Copie une photo externe (sélecteur système) dans Pictures/PostFocus ; l'original n'est pas touché. */
+    fun importCopy(source: Uri): Uri {
+        val mime = resolver.getType(source) ?: "image/jpeg"
+        val ext = when (mime) {
+            "image/png" -> "png"
+            "image/webp" -> "webp"
+            "image/heic", "image/heif" -> "heic"
+            else -> "jpg"
+        }
+        val values = imageValues(timestampName("_import") + "." + ext, mime).apply { put(MediaStore.MediaColumns.IS_PENDING, 1) }
+        val target = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+            ?: throw IOException("Impossible de créer le fichier dans la galerie.")
+        try {
+            resolver.openInputStream(source)?.use { input ->
+                resolver.openOutputStream(target)?.use { output -> input.copyTo(output) }
+                    ?: throw IOException("Impossible d'écrire le fichier.")
+            } ?: throw IOException("Photo illisible.")
+            resolver.update(target, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+        } catch (e: Exception) {
+            resolver.delete(target, null, null)
+            throw e
+        }
+        return target
+    }
+
     /** Miniature système d'une photo (null si elle a été supprimée ou est illisible). */
     fun loadThumbnail(uri: Uri, sizePx: Int): Bitmap? =
         try {

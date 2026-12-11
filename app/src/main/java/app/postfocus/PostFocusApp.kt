@@ -9,12 +9,13 @@ import app.postfocus.data.ImageLoader
 import app.postfocus.depth.DepthEstimator
 import app.postfocus.depth.DepthRepository
 import app.postfocus.diag.CameraDiagnosticsRepository
+import app.postfocus.render.GlBlurRenderer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 
 /** Conteneur d'objets partagés (repositories) : une « injection de dépendances » volontairement simple. */
-class AppContainer(context: Context) {
+class AppContainer(private val context: Context) {
     val diagnostics = CameraDiagnosticsRepository(context)
     val photos = PhotoRepository(context)
     val lensCatalog = LensCatalog(context)
@@ -25,6 +26,9 @@ class AppContainer(context: Context) {
     /** Portée « application » : les calculs de profondeur survivent à la fermeture d'un écran. */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val depth = DepthRepository(depthStore, depthEstimator, images, photos, appScope)
+
+    /** Un moteur de rendu GPU par écran (chaque instance a son propre contexte EGL). */
+    fun newRenderer() = GlBlurRenderer(context)
 }
 
 class PostFocusApp : Application() {
